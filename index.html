@@ -20,6 +20,26 @@
 
 /* Keep the cabinet intact on small screens. Mobile browsers fit the 1120px viewport; pinch to zoom. */
 body{min-width:1120px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+
+/* Little stardust cursor — decorative, never intercepts clicks. */
+@media (any-hover:hover) and (any-pointer:fine) {
+  body {cursor:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABWklEQVR4nO2UMW7CQBBFxyiiSsEVCB0+wnaIHl+AgsaH2oaCC5DecucjQBe4AkWqNE411mR2POv1GoMifoNltPPf/7MywLPILOf1I3wn94bITKrOnPAXZjmvx2zDAaAgscMzk9YHu1NbcADKwg4K4ZPYAIfoA8JTt7UgAkxnCygLG93Gwe7+/HYGoAqFyExat6WV/kv48LKwMJ0t4Of25QxYrfPmuTpfm7M4VEr6/rGB78un836b78MBNAgOw4HQEADgWJ2ac2+iiyJcyWqdN9AUBIdLa6DGKO8d8IEAtN8NTE3TDwaAEAjCIXhaKT1A4Aro/iVJK/FJbIBeQGpKa+8CcqxOyTbft6YH8DSgJQ5JqanTHZBa6Ppl1NKrAL59DyURAM2r8zXBqmNaCAKg5rHDewFI5vdswQEYK7kIoJnzFmgbMS0EpdWM+jYXfIhCjL0uB+Cll/6FfgF797fIbTVXnwAAAABJRU5ErkJggg==") 2 1, auto}
+  a,button,summary,[role="button"],input[type="range"],label[for] {cursor:pointer}
+  input:not([type]),input[type="text"],input[type="search"],textarea,[contenteditable="true"] {cursor:text}
+}
+.archive-stardust {
+  position:fixed;z-index:2147483647;pointer-events:none;display:block;
+  width:var(--spark-size);height:var(--spark-size);left:0;top:0;
+  color:var(--spark-color);background:currentColor;
+  clip-path:polygon(50% 0%,61% 37%,100% 50%,61% 63%,50% 100%,39% 63%,0% 50%,39% 37%);
+  animation:archive-spark-fade 640ms ease-out both;
+}
+@keyframes archive-spark-fade {
+  0%{transform:translate3d(var(--spark-x),var(--spark-y),0) translate(-50%,-50%) rotate(0deg) scale(.85);opacity:.95}
+  35%{opacity:.85}
+  100%{transform:translate3d(calc(var(--spark-x) + var(--spark-drift)),calc(var(--spark-y) + 19px),0) translate(-50%,-50%) rotate(45deg) scale(.12);opacity:0}
+}
+@media(prefers-reduced-motion:reduce){.archive-stardust{display:none;animation:none}}
 </style>
 </head><body>
 <div class="site" id="top">
@@ -129,5 +149,36 @@ function initTape(){
 }
 initTape();
 
+
+// A bounded, mouse-only stardust trail. Respect reduced motion and normal touch behavior.
+(function archiveStardust(){
+  if(!window.matchMedia || !window.PointerEvent) return;
+  const fine=window.matchMedia('(any-hover:hover) and (any-pointer:fine)');
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const palette=['#f9e6bb','#edcb80','#f2d0c9','#fff4dd'];
+  const active=new Set();
+  let lastX=-100,lastY=-100,lastAt=-Infinity;
+  function remove(p){p.remove();active.delete(p);}
+  function clear(){for(const p of active)remove(p);lastAt=-Infinity;lastX=lastY=-100;}
+  document.addEventListener('pointermove',e=>{
+    if(e.pointerType!=='mouse'||!fine.matches||reduced.matches||document.hidden)return;
+    const now=performance.now(),x=e.clientX,y=e.clientY;
+    if(now-lastAt<35||Math.hypot(x-lastX,y-lastY)<9)return;
+    lastX=x;lastY=y;lastAt=now;
+    if(active.size>=20)remove(active.values().next().value);
+    const p=document.createElement('span');p.className='archive-stardust';p.setAttribute('aria-hidden','true');
+    p.style.setProperty('--spark-x',(x+7)+'px');
+    p.style.setProperty('--spark-y',(y+8)+'px');
+    p.style.setProperty('--spark-size',(5+Math.random()*6).toFixed(1)+'px');
+    p.style.setProperty('--spark-drift',((Math.random()-.5)*20).toFixed(1)+'px');
+    p.style.setProperty('--spark-color',palette[Math.floor(Math.random()*palette.length)]);
+    active.add(p);document.body.appendChild(p);
+    p.addEventListener('animationend',()=>remove(p),{once:true});
+    setTimeout(()=>remove(p),800);
+  },{passive:true});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
+  if(reduced.addEventListener)reduced.addEventListener('change',()=>{if(reduced.matches)clear();});
+  if(fine.addEventListener)fine.addEventListener('change',()=>{if(!fine.matches)clear();});
+})();
 </script>
 </body></html>
